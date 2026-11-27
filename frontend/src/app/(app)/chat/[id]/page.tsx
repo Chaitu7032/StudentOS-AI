@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import { ChatInterface } from "@/components/chat/chat-interface";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { LearningMode } from "@/types";
 
 export default function ChatPage({

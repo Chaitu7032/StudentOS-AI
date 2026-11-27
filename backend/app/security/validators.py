@@ -17,28 +17,32 @@ def validate_production_settings() -> None:
     """Fail fast when production is misconfigured."""
     if settings.environment.lower() != "production":
         return
-    errors: list[str] = []
     if settings.debug:
-        errors.append("DEBUG must be false")
+        raise RuntimeError("DEBUG must be false in production")
+    if settings.auto_create_tables:
+        raise RuntimeError(
+            "AUTO_CREATE_TABLES must be false in production. Set it to false in "
+            "Render and apply supabase/schema.sql before starting the service."
+        )
     if "*" in settings.allowed_host_list:
-        errors.append("ALLOWED_HOSTS must list explicit hosts")
+        raise RuntimeError("ALLOWED_HOSTS must be restricted in production")
     if not settings.cors_origin_list or any(
         origin == "*" or not origin.startswith("https://")
         for origin in settings.cors_origin_list
     ):
-        errors.append("CORS_ORIGINS must list explicit HTTPS origins")
+        raise RuntimeError(
+            "CORS_ORIGINS must contain only explicit HTTPS origins in production"
+        )
     if settings.jwt_algorithm != "HS256":
-        errors.append("JWT_ALGORITHM must be HS256")
+        raise RuntimeError("JWT_ALGORITHM must be HS256")
     key = settings.secret_key.strip()
     if len(key) < 32:
-        errors.append("SECRET_KEY must be at least 32 characters")
+        raise RuntimeError("SECRET_KEY must be at least 32 characters in production")
     lower = key.lower()
     if any(marker in lower for marker in INSECURE_SECRET_MARKERS):
-        errors.append("SECRET_KEY appears insecure")
+        raise RuntimeError("SECRET_KEY appears insecure for production")
     if not settings.gemini_api_key:
-        errors.append("GEMINI_API_KEY is required")
-    if errors:
-        raise RuntimeError("Production configuration errors: " + "; ".join(errors))
+        raise RuntimeError("GEMINI_API_KEY is required in production")
 
 
 def sanitize_filename(filename: str) -> str:

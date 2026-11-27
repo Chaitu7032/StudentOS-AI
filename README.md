@@ -177,11 +177,11 @@ uvicorn app.main:app --host 0.0.0.0 --port $PORT
 ```
 
 For the Render service environment, set `ENVIRONMENT=production`, `DEBUG=false`,
-`SECRET_KEY`, `GEMINI_API_KEY`, an explicit HTTPS `CORS_ORIGINS`, and
-`ALLOWED_HOSTS`. Automatic table creation is always disabled in production,
-even if an old Render environment value sets `AUTO_CREATE_TABLES=true`. Apply
-`supabase/schema.sql` in the Supabase SQL Editor (and any applicable schema
-updates) before deploying.
+`AUTO_CREATE_TABLES=false`, `SECRET_KEY`, `GEMINI_API_KEY`, an explicit HTTPS
+`CORS_ORIGINS`, and `ALLOWED_HOSTS`. Before deploying with automatic table
+creation disabled, apply `supabase/schema.sql` in the Supabase SQL Editor (and
+any applicable schema updates). Do not enable automatic table creation in
+production.
 
 ---
 

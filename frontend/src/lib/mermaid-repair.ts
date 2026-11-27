@@ -15,7 +15,7 @@ export function repairMermaidChart(chart: string): string {
   if (lines.length === 0) return "";
 
   // Ensure header exists (e.g. flowchart, sequenceDiagram, mindmap, classDiagram, erDiagram)
-  const firstLine = lines[0].trim();
+  let firstLine = lines[0].trim();
   const validHeaders = [
     "flowchart",
     "graph",
