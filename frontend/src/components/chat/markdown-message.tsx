@@ -165,9 +165,9 @@ export function MarkdownMessage({
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
           rehypePlugins={[
-            [rehypeSanitize, markdownSanitizeSchema],
             rehypeHighlight,
             rehypeKatex,
+            [rehypeSanitize, markdownSanitizeSchema],
           ]}
           components={{
             code: (props) => <CodeBlock {...props} isStreaming={isStreaming} />,

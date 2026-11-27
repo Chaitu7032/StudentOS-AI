@@ -57,7 +57,7 @@ ALLOWED_HOSTS=api.yourdomain.com
 AUTO_CREATE_TABLES=false
 ```
 
-Production startup now requires restricted HTTPS CORS origins, explicit allowed hosts, `DEBUG=false`, and `AUTO_CREATE_TABLES=false`. Run DB migrations via `supabase/schema*.sql` instead of auto-create in production. Upload validation and parser limits reduce attack surface, but they do not provide antivirus detection.
+Production startup requires restricted HTTPS CORS origins, explicit allowed hosts, and `DEBUG=false`. Automatic table creation is ignored in production, even if an outdated environment variable enables it. Run DB migrations via `supabase/schema*.sql` instead. Upload validation and parser limits reduce attack surface, but they do not provide antivirus detection.
 
 ---
 

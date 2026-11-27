@@ -50,7 +50,13 @@ def _is_network_unreachable_error(exc: Exception) -> bool:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_production_settings()
-    if settings.auto_create_tables:
+    create_tables = settings.auto_create_tables and not settings.is_production
+    if settings.is_production and settings.auto_create_tables:
+        logger.warning(
+            "AUTO_CREATE_TABLES is ignored in production. "
+            "Apply supabase/schema.sql through the Supabase SQL Editor."
+        )
+    if create_tables:
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)

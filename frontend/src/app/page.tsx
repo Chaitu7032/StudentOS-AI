@@ -7,7 +7,6 @@ import {
   BookText,
   Brain,
   Code2,
-  GraduationCap,
   Target,
   Workflow,
   Zap,
