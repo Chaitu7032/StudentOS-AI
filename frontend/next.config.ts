@@ -33,15 +33,13 @@ const securityHeaders = [
     value: [
       "default-src 'self'",
       `connect-src 'self' ${apiOrigin}`,
-      `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
       "frame-ancestors 'none'",
-      "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
-      ...(isProd ? ["upgrade-insecure-requests"] : []),
     ].join("; "),
   },
 ];

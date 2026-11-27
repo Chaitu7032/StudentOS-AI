@@ -42,7 +42,7 @@ async function renderChart(
   const baseConfig = {
     startOnLoad: false,
     theme: dark ? "dark" : "neutral",
-    securityLevel: "strict",
+    securityLevel: "loose",
     suppressErrorRendering: true,
   } as const;
 
@@ -157,15 +157,8 @@ export function MermaidDiagram({ chart, title, className }: MermaidDiagramProps)
           animate={{ opacity: 1 }}
           transition={{ duration: 0.2 }}
           className="flex justify-center overflow-x-auto p-4 [&_svg]:max-w-full [&_svg]:h-auto"
-        >
-          {/* This is a local generated SVG data URL; image optimization is unnecessary. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
-            alt={title ?? "Generated diagram"}
-            className="max-w-full h-auto"
-          />
-        </motion.div>
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
       )}
     </div>
   );
