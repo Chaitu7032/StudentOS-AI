@@ -2,8 +2,8 @@ import json
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from google import genai
-from google.genai import types
+import google.generativeai as genai
+from google.generativeai.types import GenerationConfig
 
 from app.config import get_settings
 from app.security.validators import safe_error_message
@@ -12,11 +12,16 @@ from app.services.prompts import build_system_prompt, sanitize_user_input
 settings = get_settings()
 
 
+def _configure() -> None:
+    if settings.gemini_api_key:
+        genai.configure(api_key=settings.gemini_api_key)
+
+
 def _build_history(messages: list[dict[str, str]]) -> list[dict[str, Any]]:
     history = []
     for msg in messages[-20:]:
         role = "user" if msg["role"] == "user" else "model"
-        history.append({"role": role, "parts": [{"text": msg["content"]}]})
+        history.append({"role": role, "parts": [msg["content"]]})
     return history
 
 
@@ -34,6 +39,7 @@ async def stream_chat_response(
         yield _sse("[DONE]")
         return
 
+    _configure()
     sanitized = sanitize_user_input(user_message)
     system_prompt = build_system_prompt(
         learning_mode=learning_mode,
@@ -44,23 +50,29 @@ async def stream_chat_response(
     if citations:
         yield _sse({"citations": citations})
 
+    model = genai.GenerativeModel(
+        model_name=settings.gemini_model,
+        system_instruction=system_prompt,
+    )
+
     chat_history = _build_history(history)
+    chat = model.start_chat(history=chat_history)
+
+    generation_config = GenerationConfig(
+        temperature=0.7,
+        top_p=0.95,
+        max_output_tokens=8192,
+    )
 
     try:
-        async with genai.Client(api_key=settings.gemini_api_key).aio as client:
-            chat = client.chats.create(
-                model=settings.gemini_model,
-                history=chat_history,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    temperature=0.7,
-                    top_p=0.95,
-                    max_output_tokens=8192,
-                ),
-            )
-            async for chunk in await chat.send_message_stream(sanitized):
-                if chunk.text:
-                    yield _sse({"content": chunk.text})
+        response = await chat.send_message_async(
+            sanitized,
+            generation_config=generation_config,
+            stream=True,
+        )
+        async for chunk in response:
+            if chunk.text:
+                yield _sse({"content": chunk.text})
     except Exception as exc:
         yield _sse({"error": safe_error_message(exc)})
 

@@ -20,10 +20,7 @@ def validate_production_settings() -> None:
     if settings.debug:
         raise RuntimeError("DEBUG must be false in production")
     if settings.auto_create_tables:
-        raise RuntimeError(
-            "AUTO_CREATE_TABLES must be false in production. Set it to false in "
-            "Render and apply supabase/schema.sql before starting the service."
-        )
+        raise RuntimeError("AUTO_CREATE_TABLES must be false in production")
     if "*" in settings.allowed_host_list:
         raise RuntimeError("ALLOWED_HOSTS must be restricted in production")
     if not settings.cors_origin_list or any(

@@ -2,8 +2,8 @@ import json
 import uuid
 from datetime import date, timedelta
 
-from google import genai
-from google.genai import types
+import google.generativeai as genai
+from google.generativeai.types import GenerationConfig
 
 from app.config import get_settings
 from app.models.progress import UserTopic
@@ -70,17 +70,18 @@ async def generate_study_plan(
         focus=focus or "Balanced improvement",
     )
 
+    genai.configure(api_key=settings.gemini_api_key)
+    model = genai.GenerativeModel(model_name=settings.gemini_model)
+
     try:
-        async with genai.Client(api_key=settings.gemini_api_key).aio as client:
-            response = await client.models.generate_content(
-                model=settings.gemini_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.5,
-                    max_output_tokens=4096,
-                    response_mime_type="application/json",
-                ),
-            )
+        response = await model.generate_content_async(
+            prompt,
+            generation_config=GenerationConfig(
+                temperature=0.5,
+                max_output_tokens=4096,
+                response_mime_type="application/json",
+            ),
+        )
         text = response.text.strip()
         if text.startswith("```"):
             text = text.split("```")[1]
