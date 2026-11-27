@@ -152,6 +152,7 @@ App runs at `http://localhost:3000`
 | `GEMINI_API_KEY` | Google AI Studio API key |
 | `GEMINI_MODEL` | Default: `gemini-2.5-flash` |
 | `CORS_ORIGINS` | `http://localhost:3000` (+ production URL) |
+| `AUTO_CREATE_TABLES` | Default: `false`; apply `supabase/schema.sql` manually before deployment |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -174,6 +175,13 @@ App runs at `http://localhost:3000`
 ```
 uvicorn app.main:app --host 0.0.0.0 --port $PORT
 ```
+
+For the Render service environment, set `ENVIRONMENT=production`, `DEBUG=false`,
+`AUTO_CREATE_TABLES=false`, `SECRET_KEY`, `GEMINI_API_KEY`, an explicit HTTPS
+`CORS_ORIGINS`, and `ALLOWED_HOSTS`. Before deploying with automatic table
+creation disabled, apply `supabase/schema.sql` in the Supabase SQL Editor (and
+any applicable schema updates). Do not enable automatic table creation in
+production.
 
 ---
 

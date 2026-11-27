@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     rate_limit_per_minute: int = 60
     auth_rate_limit_per_minute: int = 10
-    auto_create_tables: bool = True
+    auto_create_tables: bool = False
     db_pool_size: int = 5
     db_max_overflow: int = 10
     db_pool_recycle: int = 1800
