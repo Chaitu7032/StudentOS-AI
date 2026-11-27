@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     chunk_size: int = 500
     chunk_overlap: int = 50
     max_upload_mb: int = 5
+    max_pdf_pages: int = 250
+    max_document_chars: int = 500000
     max_mermaid_chars: int = 12000
 
     @classmethod

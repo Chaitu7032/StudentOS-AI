@@ -17,6 +17,21 @@ def validate_production_settings() -> None:
     """Fail fast when production is misconfigured."""
     if settings.environment.lower() != "production":
         return
+    if settings.debug:
+        raise RuntimeError("DEBUG must be false in production")
+    if settings.auto_create_tables:
+        raise RuntimeError("AUTO_CREATE_TABLES must be false in production")
+    if "*" in settings.allowed_host_list:
+        raise RuntimeError("ALLOWED_HOSTS must be restricted in production")
+    if not settings.cors_origin_list or any(
+        origin == "*" or not origin.startswith("https://")
+        for origin in settings.cors_origin_list
+    ):
+        raise RuntimeError(
+            "CORS_ORIGINS must contain only explicit HTTPS origins in production"
+        )
+    if settings.jwt_algorithm != "HS256":
+        raise RuntimeError("JWT_ALGORITHM must be HS256")
     key = settings.secret_key.strip()
     if len(key) < 32:
         raise RuntimeError("SECRET_KEY must be at least 32 characters in production")

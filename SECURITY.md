@@ -23,7 +23,7 @@ Production-oriented practices implemented in this codebase.
 | Trusted hosts | `TrustedHostMiddleware` when `ALLOWED_HOSTS` set in production |
 | Error handling | Generic 500 messages in production; no stack traces to clients |
 | OpenAPI | Disabled in production (`ENVIRONMENT=production`) |
-| Upload safety | Extension allowlist, max size, filename sanitization |
+| Upload safety | Extension allowlist, bounded read, PDF signature check, page/text caps, filename sanitization; uploaded files are parsed as data and never executed |
 | SQL injection | SQLAlchemy parameterized queries only |
 | AI errors | Sanitized via `safe_error_message()` |
 
@@ -31,16 +31,16 @@ Production-oriented practices implemented in this codebase.
 
 | Control | Implementation |
 |---------|----------------|
-| Prompt injection | Phrase filtering in `sanitize_user_input()` |
+| Prompt injection | User/document/web content marked as untrusted; no privileged model tools. Prompt defenses reduce risk but cannot guarantee prevention. |
 | Markdown XSS | `rehype-sanitize` strict schema (no script/iframe) |
-| Mermaid | `securityLevel: strict`, max chart length |
+| Mermaid | `securityLevel: strict`, max chart length, SVG displayed as an image rather than injected into the DOM |
 | RAG isolation | User-scoped document search only |
 
 ### Frontend
 
 | Control | Implementation |
 |---------|----------------|
-| CSP | Content-Security-Policy in `next.config.ts` |
+| CSP | Content-Security-Policy in `next.config.ts`; `unsafe-eval` only in development, `object-src 'none'` |
 | Token storage | localStorage via Zustand persist — **mitigate XSS** via CSP + sanitization |
 | Fetch timeouts | 30s API / 120s stream via `AbortSignal.timeout` |
 | `poweredByHeader` | Disabled |
@@ -57,7 +57,7 @@ ALLOWED_HOSTS=api.yourdomain.com
 AUTO_CREATE_TABLES=false
 ```
 
-Run DB migrations via `supabase/schema*.sql` instead of auto-create in production.
+Production startup now requires restricted HTTPS CORS origins, explicit allowed hosts, `DEBUG=false`, and `AUTO_CREATE_TABLES=false`. Run DB migrations via `supabase/schema*.sql` instead of auto-create in production. Upload validation and parser limits reduce attack surface, but they do not provide antivirus detection.
 
 ---
 
@@ -104,5 +104,8 @@ Run DB migrations via `supabase/schema*.sql` instead of auto-create in productio
 - 2FA
 - WAF / DDoS protection (use Cloudflare or platform edge)
 - Audit logging to external SIEM
+- Isolated PDF parsing: uploads are scanned and bounded, but PDF parsing still runs in the API process. For hostile public uploads, move parsing to a worker/container with CPU and memory limits.
 
 **Student responsibility**: Never commit `.env` files; rotate `SECRET_KEY` if leaked.
+
+Prompt injection is not fully preventable with phrase lists or system prompts. Keep model capabilities least-privileged, treat all retrieved content as hostile input, and require application-side authorization for any future action or tool integration.

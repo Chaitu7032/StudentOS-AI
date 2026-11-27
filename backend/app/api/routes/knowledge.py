@@ -110,7 +110,7 @@ async def upload_file(
             detail=f"Supported formats: {', '.join(ALLOWED_EXTENSIONS)}",
         )
 
-    data = await file.read()
+    data = await file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(
             status_code=400,
@@ -118,6 +118,13 @@ async def upload_file(
         )
 
     file_type = ext.lstrip(".")
+    if file_type == "pdf" and b"%PDF-" not in data[:1024]:
+        raise HTTPException(
+            status_code=400,
+            detail="File content does not match PDF format",
+        )
+    if file_type != "pdf" and b"\x00" in data:
+        raise HTTPException(status_code=400, detail="File content does not match a text format")
     try:
         content = extract_text_from_bytes(data, file_type)
     except ValueError as exc:

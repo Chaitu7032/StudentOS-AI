@@ -51,9 +51,9 @@ async def get_current_user(
             token,
             settings.secret_key,
             algorithms=[settings.jwt_algorithm],
-            options={"require": ["sub", "exp"]},
+            options={"require": ["sub", "exp", "iat", "type"]},
         )
-        if payload.get("type") and payload.get("type") != "access":
+        if payload.get("type") != "access":
             raise HTTPException(status_code=401, detail="Invalid token type")
         user_id = payload.get("sub")
         if not user_id:
