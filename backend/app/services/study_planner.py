@@ -1,15 +1,14 @@
 import json
+import logging
 import uuid
 from datetime import date, timedelta
-
-import google.generativeai as genai
-from google.generativeai.types import GenerationConfig
 
 from app.config import get_settings
 from app.models.progress import UserTopic
 from app.services.analytics import is_weak_topic
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 STUDY_PLAN_PROMPT = """You are a study planner for students. Create a practical weekly study plan as JSON only.
 
@@ -70,40 +69,62 @@ async def generate_study_plan(
         focus=focus or "Balanced improvement",
     )
 
-    genai.configure(api_key=settings.gemini_api_key)
-    model = genai.GenerativeModel(model_name=settings.gemini_model)
+    from google import genai
+    from google.genai import types
 
-    try:
-        response = await model.generate_content_async(
-            prompt,
-            generation_config=GenerationConfig(
-                temperature=0.5,
-                max_output_tokens=4096,
-                response_mime_type="application/json",
-            ),
-        )
-        text = response.text.strip()
-        if text.startswith("```"):
-            text = text.split("```")[1]
-            if text.startswith("json"):
-                text = text[4:]
-        data = json.loads(text)
-        tasks = data.get("tasks", [])
-        for i, task in enumerate(tasks):
-            if "id" not in task:
-                task["id"] = str(uuid.uuid4())
-            task.setdefault("completed", False)
-        return {
-            "title": data.get("title", "My Study Plan"),
-            "description": data.get("description", ""),
-            "plan_data": {
-                "tasks": tasks,
-                "weekly_hours": data.get("weekly_hours", weekly_hours),
-                "focus_areas": data.get("focus_areas", weak_names),
-            },
-        }
-    except Exception:
-        return _fallback_plan(weak_topics, weekly_hours)
+    client = genai.Client(api_key=settings.gemini_api_key)
+    config = types.GenerateContentConfig(
+        temperature=0.5,
+        max_output_tokens=4096,
+        response_mime_type="application/json",
+    )
+
+    models_to_try = [settings.gemini_model]
+    if (
+        settings.gemini_fallback_model
+        and settings.gemini_fallback_model != settings.gemini_model
+    ):
+        models_to_try.append(settings.gemini_fallback_model)
+
+    for idx, model_name in enumerate(models_to_try):
+        try:
+            response = await client.aio.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=config,
+            )
+            text = (response.text or "").strip()
+            if text.startswith("```"):
+                text = text.split("```")[1]
+                if text.startswith("json"):
+                    text = text[4:]
+            data = json.loads(text)
+            tasks = data.get("tasks", [])
+            for i, task in enumerate(tasks):
+                if "id" not in task:
+                    task["id"] = str(uuid.uuid4())
+                task.setdefault("completed", False)
+            return {
+                "title": data.get("title", "My Study Plan"),
+                "description": data.get("description", ""),
+                "plan_data": {
+                    "tasks": tasks,
+                    "weekly_hours": data.get("weekly_hours", weekly_hours),
+                    "focus_areas": data.get("focus_areas", weak_names),
+                },
+            }
+        except Exception as exc:
+            if idx < len(models_to_try) - 1:
+                logger.warning(
+                    "Study planner model %s failed (%s); falling back to %s",
+                    model_name,
+                    exc,
+                    models_to_try[idx + 1],
+                )
+                continue
+            return _fallback_plan(weak_topics, weekly_hours)
+
+    return _fallback_plan(weak_topics, weekly_hours)
 
 
 def _fallback_plan(weak_topics: list[UserTopic], weekly_hours: int) -> dict:

@@ -1,18 +1,20 @@
+import logging
+import math
 import re
 import uuid
 from dataclasses import dataclass
 from typing import List, Tuple
 
-from rank_bm25 import BM25Okapi
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.document import Document, DocumentChunk
 from app.services.document_parser import extract_sections_from_bytes
-from app.services.embeddings import embed_query, embed_texts
+from app.services.embeddings import embed_query, embed_texts, rerank_texts
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -173,6 +175,8 @@ async def search_knowledge(
     query_tokens = tokenize_for_bm25(query)
     if query_tokens and corpus_docs:
         try:
+            from rank_bm25 import BM25Okapi
+
             bm25 = BM25Okapi(corpus_docs)
             bm25_scores = bm25.get_scores(query_tokens)
             max_bm25 = max(bm25_scores) if len(bm25_scores) > 0 and max(bm25_scores) > 0 else 1.0
@@ -197,6 +201,21 @@ async def search_knowledge(
         c for c in sorted_chunks
         if c.score >= (settings.rag_min_score * 0.85)  # slightly more permissive for hybrid
     ]
+
+    # Optional cross-encoder reranking over top hybrid candidates
+    if settings.reranker_enabled and len(filtered) > 1:
+        rerank_pool = filtered[: max(k * 3, 12)]
+        try:
+            raw_scores = await rerank_texts(query, [c.content for c in rerank_pool])
+            for chunk, raw_score in zip(rerank_pool, raw_scores):
+                # Map logit score smoothly to (0, 1) for UI/citation consistency
+                sigmoid = 1.0 / (1.0 + math.exp(-raw_score))
+                chunk.score = (chunk.score * 0.25) + (sigmoid * 0.75)
+            rerank_pool.sort(key=lambda x: x.score, reverse=True)
+            return rerank_pool[:k]
+        except Exception as exc:
+            logger.warning("Reranker failed (%s); using hybrid scores", exc)
+
     return filtered[:k]
 
 

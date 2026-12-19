@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from io import BytesIO
 import re
-from pypdf import PdfReader
 
 
 @dataclass
@@ -20,6 +19,8 @@ def clean_text(text: str) -> str:
 
 
 def extract_sections_from_pdf(data: bytes) -> list[ExtractedSection]:
+    from pypdf import PdfReader
+
     reader = PdfReader(BytesIO(data))
     sections: list[ExtractedSection] = []
     

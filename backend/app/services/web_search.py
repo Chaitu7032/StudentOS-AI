@@ -1,6 +1,5 @@
 import asyncio
 import logging
-from duckduckgo_search import DDGS
 
 logger = logging.getLogger(__name__)
 
@@ -9,6 +8,8 @@ async def search_web(query: str, max_results: int = 5) -> list[dict]:
     """Execute asynchronous web search using DuckDuckGo with fallback and error tolerance."""
     def _search_sync():
         try:
+            from duckduckgo_search import DDGS
+
             with DDGS() as ddgs:
                 results = list(ddgs.text(query, max_results=max_results))
                 return [
