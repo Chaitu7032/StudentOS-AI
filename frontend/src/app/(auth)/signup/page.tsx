@@ -7,7 +7,10 @@ import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { Loader2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { formatAuthError } from "@/lib/api-client";
+import { useBackendWarmup } from "@/lib/use-backend-warmup";
 import { useAuthStore } from "@/stores/auth-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +30,7 @@ export default function SignupPage() {
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
   const [error, setError] = useState("");
+  const backendStatus = useBackendWarmup();
 
   const {
     register,
@@ -41,16 +45,13 @@ export default function SignupPage() {
       setAuth(res.access_token, res.user);
       router.push("/dashboard");
     } catch (e) {
-      if (e instanceof ApiError) {
-        setError(e.message);
-      } else if (
-        e instanceof Error &&
-        /fetch|network|failed to fetch/i.test(e.message)
-      ) {
-        setError("Cannot reach backend API. Ensure the backend server is running.");
-      } else {
-        setError("Signup failed. Please try again.");
-      }
+      setError(
+        formatAuthError(
+          e,
+          e instanceof ApiError ? e.status : null,
+          "Signup failed. Please try again.",
+        ),
+      );
     }
   };
 
@@ -142,12 +143,23 @@ export default function SignupPage() {
               </div>
             )}
 
+            {backendStatus === "waking" && !error && (
+              <div className="flex items-center gap-2 rounded-lg border border-border/80 bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                <span>Waking up server (can take ~60s after inactivity)...</span>
+              </div>
+            )}
+
             <Button
               type="submit"
               className="w-full h-10 rounded-xl font-medium"
               disabled={isSubmitting}
             >
-              {isSubmitting ? "Creating workspace..." : "Create account"}
+              {isSubmitting
+                ? backendStatus === "waking"
+                  ? "Waking server & creating account..."
+                  : "Creating workspace..."
+                : "Create account"}
             </Button>
           </form>
 

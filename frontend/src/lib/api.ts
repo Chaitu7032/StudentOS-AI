@@ -18,7 +18,10 @@ import type {
 } from "@/types/progress";
 import {
   API_TIMEOUT_MS,
+  AUTH_TIMEOUT_MS,
   createAbortSignal,
+  HEALTH_TIMEOUT_MS,
+  isWakeableStatus,
   parseApiError,
   STREAM_TIMEOUT_MS,
 } from "@/lib/api-client";
@@ -39,6 +42,7 @@ async function request<T>(
   path: string,
   options: RequestInit = {},
   token?: string | null,
+  timeoutMs: number = API_TIMEOUT_MS,
 ): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -49,7 +53,7 @@ async function request<T>(
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
     headers,
-    signal: options.signal ?? createAbortSignal(API_TIMEOUT_MS),
+    signal: options.signal ?? createAbortSignal(timeoutMs),
   });
   if (!res.ok) {
     throw new ApiError(await parseApiError(res), res.status);
@@ -58,20 +62,40 @@ async function request<T>(
   return res.json();
 }
 
+async function authRequest<T>(path: string, body: unknown): Promise<T> {
+  const payload = JSON.stringify(body);
+  try {
+    return await request<T>(
+      path,
+      { method: "POST", body: payload },
+      null,
+      AUTH_TIMEOUT_MS,
+    );
+  } catch (err) {
+    // Only retry transient gateway errors (Render cold-boot 502/503/504),
+    // never 4xx auth/validation/rate-limit errors or post-dispatch timeouts.
+    if (err instanceof ApiError && isWakeableStatus(err.status)) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      return request<T>(
+        path,
+        { method: "POST", body: payload },
+        null,
+        AUTH_TIMEOUT_MS,
+      );
+    }
+    throw err;
+  }
+}
+
 export const api = {
-  health: () => request<{ status: string }>("/health"),
+  health: (signal?: AbortSignal) =>
+    request<{ status: string }>("/health", { signal }, null, HEALTH_TIMEOUT_MS),
 
   signup: (data: { email: string; full_name: string; password: string }) =>
-    request<AuthResponse>("/api/v1/auth/signup", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
+    authRequest<AuthResponse>("/api/v1/auth/signup", data),
 
   login: (data: { email: string; password: string }) =>
-    request<AuthResponse>("/api/v1/auth/login", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
+    authRequest<AuthResponse>("/api/v1/auth/login", data),
 
   me: (token: string) =>
     request<User>("/api/v1/auth/me", {}, token),
