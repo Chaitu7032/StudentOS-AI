@@ -26,7 +26,7 @@ import {
   STREAM_TIMEOUT_MS,
 } from "@/lib/api-client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const API_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8000").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   constructor(
@@ -45,7 +45,7 @@ async function request<T>(
   timeoutMs: number = API_TIMEOUT_MS,
 ): Promise<T> {
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
     ...(options.headers as Record<string, string>),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
